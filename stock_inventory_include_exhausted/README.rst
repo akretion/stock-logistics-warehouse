@@ -30,6 +30,8 @@ Inventory Include Exhausted
 
 This module lets you include non-stocked products to your inventory.
 
+All the (storable) products will appear on each location
+
 **Table of contents**
 
 .. contents::
@@ -43,7 +45,8 @@ To use this module, you simply need to:
 1. Create a new inventory adjustment.
 2. Select the products that you want to do the inventory.
 3. Check the box "Include Exhausted".
-4. Press the button Start Inventory
+4. Ensure you have set a responsible user
+5. Press the button Start Inventory
 
 Bug Tracker
 ===========
@@ -62,6 +65,7 @@ Authors
 -------
 
 * Tecnativa
+* Akretion
 
 Contributors
 ------------
@@ -69,6 +73,10 @@ Contributors
 - `Tecnativa <https://www.tecnativa.com>`__:
 
   - Carlos Roca
+
+- `Akretion <https://akretion.com>`__:
+
+  - Raphaël Reverdy
 
 Maintainers
 -----------

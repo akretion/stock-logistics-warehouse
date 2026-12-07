@@ -1,41 +1,76 @@
+# Copyright 2026 Akretion - Raphaël Reverdy
 # Copyright 2020 Tecnativa - Carlos Roca
 # License AGPL-3.0 or later (http://www.gnu.org/licenses/agpl.html).
 
 from odoo import fields, models
+from odoo.exceptions import UserError
 
 
 class StockInventory(models.Model):
     _inherit = "stock.inventory"
 
     include_exhausted = fields.Boolean(
-        string="Include Exhausted",
-        help="If you select this option, you will receive the "
-        "out of stock inventory products",
+        name="Include Exhausted",
+        help="Products selected will be added to all" " inventory locations",
     )
 
-    def _get_inventory_lines_values(self):
-        vals = super()._get_inventory_lines_values()
+    def action_state_to_in_progress(self):
+        # after super to let it throw ValidationError()
+        super().action_state_to_in_progress()
 
-        if self.include_exhausted:
-            domain = [("qty_available", "=", 0), ("type", "=", "product")]
-            if self.product_ids:
-                domain.append(("id", "in", self.product_ids.ids))
-            exhausted_products = self.env["product.product"].search(domain)
-            vals_dic = {
-                "inventory_id": self.id,
-                "company_id": self.company_id.id,
-                "product_qty": 0,
-                "theoretical_qty": 0,
-            }
-            vals_dic["location_id"] = (
-                self.env["stock.warehouse"]
-                .search([("company_id", "=", vals_dic["company_id"])], limit=1)
-                .lot_stock_id.id
+        if not self.include_exhausted:
+            return
+
+        if not self.responsible_id:
+            # responsible_id will be user_id on the quant
+            # without it, quant will destroyed in
+            # _unlink_zero_quants()
+            raise UserError(
+                self.env._(
+                    "In order to include exhausted products, "
+                    "you should set a responsible"
+                )
             )
-            for product in exhausted_products:
-                vals_dic["product_id"] = product.id
-                vals_dic["product_uom_id"] = product.uom_id.id
 
-                vals.append(vals_dic.copy())
+        if self.product_selection == "all":
+            # force product_ids to some val
+            self.product_ids = self.env["product.product"].search(
+                [["type", "=", "consu"], ["is_storable", "=", True]]
+            )
 
-        return vals
+        # add exhausted products
+        products_per_loc = {}
+        # iterate all expected location
+        for location in self.location_ids:
+            products_per_loc[location.id] = []
+
+        # fill with existing quants
+        for quant in self.stock_quant_ids:
+            # products_per_loc is expected location
+            # like WH/Stock
+            # if there is stock in a sublocation
+            # we add this location as well
+            # we don't add locations without stock
+            # if not forced in self.location_id
+            products_per_loc.setdefault(quant.location_id.id, []).append(
+                quant.product_id.id
+            )
+
+        quants_to_create = []
+        for location_id, product_ids in products_per_loc.items():
+            for product_id in self.product_ids.ids:
+                if product_id not in product_ids:
+                    quants_to_create.append(
+                        {
+                            "to_do": True,
+                            "user_id": self.responsible_id.id,
+                            "inventory_date": self.date,
+                            "current_inventory_id": self.id,
+                            "product_id": product_id,
+                            "location_id": location_id,
+                        }
+                    )
+        if quants_to_create:
+            self.env["stock.quant"].create(quants_to_create)
+            # refresh stock_quant_ids with new quants
+            self.stock_quant_ids = self._get_quants(self.location_ids)
