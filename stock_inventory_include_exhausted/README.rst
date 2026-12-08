@@ -30,7 +30,9 @@ Inventory Include Exhausted
 
 This module lets you include non-stocked products to your inventory.
 
-All the (storable) products will appear on each location
+All the products\* will appear on each location
+
+- only stored, not in bom kit
 
 **Table of contents**
 

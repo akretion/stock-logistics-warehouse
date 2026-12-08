@@ -48,7 +48,35 @@ class StockInventory(models.Model):
                 sml_domain,
                 groupby=["product_id"],
             )
-            self.product_ids = [product.id for (product,) in sml_groups if product]
+            sml_product_ids = [product.id for (product,) in sml_groups if product]
+            if "mrp.bom" in self.env:
+                # not a dependency per se
+
+                sml_product_tmpl_ids = [
+                    product.product_tmpl_id.id for (product,) in sml_groups if product
+                ]
+                # when a product is in a bom kit
+                # we do not count it in our exhausted feature
+                # if you need it, implement it properly
+                bom_kit = self.env["mrp.bom"].search(
+                    [
+                        ("type", "=", "phantom"),
+                        "|",
+                        ("product_id", "in", sml_product_ids),
+                        ("product_tmpl_id", "in", sml_product_tmpl_ids),
+                    ]
+                )
+                product_ids_in_kit = (
+                    bom_kit.product_id.product_tmpl_id | bom_kit.product_tmpl_id
+                ).product_variant_ids.ids
+            else:
+                product_ids_in_kit = self.env["product.product"].browse(False).ids
+
+            self.product_ids = [
+                product.id
+                for (product,) in sml_groups
+                if product and product.id not in product_ids_in_kit
+            ]
 
         # add exhausted products
         products_per_loc = {}
