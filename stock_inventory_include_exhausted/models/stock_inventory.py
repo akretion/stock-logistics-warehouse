@@ -34,9 +34,21 @@ class StockInventory(models.Model):
 
         if self.product_selection == "all":
             # force product_ids to some val
-            self.product_ids = self.env["product.product"].search(
-                [["type", "=", "consu"], ["is_storable", "=", True]]
+
+            # search from stock.move.line to get historical
+            # records
+            sml_domain = [
+                ("company_id", "in", [self.company_id.id, False]),
+                ("state", "=", "done"),
+                "|",
+                ("location_id", "child_of", self.location_ids.ids),
+                ("location_dest_id", "child_of", self.location_ids.ids),
+            ]
+            sml_groups = self.env["stock.move.line"]._read_group(
+                sml_domain,
+                groupby=["product_id"],
             )
+            self.product_ids = [product.id for (product,) in sml_groups if product]
 
         # add exhausted products
         products_per_loc = {}
