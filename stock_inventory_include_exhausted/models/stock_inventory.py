@@ -48,7 +48,7 @@ class StockInventory(models.Model):
                 sml_domain,
                 groupby=["product_id"],
             )
-            # product.is_storable because I have seen it in the wild
+            # filter on product.is_storable
             sml_product_ids = [
                 product.id
                 for (product,) in sml_groups
@@ -80,9 +80,9 @@ class StockInventory(models.Model):
                 product_ids_in_kit = self.env["product.product"].browse(False).ids
 
             self.product_ids = [
-                product.id
-                for (product,) in sml_groups
-                if product and product.id not in product_ids_in_kit
+                product_id
+                for product_id in sml_product_ids
+                if product_id not in product_ids_in_kit
             ]
 
         # add exhausted products
