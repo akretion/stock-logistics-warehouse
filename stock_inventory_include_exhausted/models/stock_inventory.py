@@ -48,12 +48,19 @@ class StockInventory(models.Model):
                 sml_domain,
                 groupby=["product_id"],
             )
-            sml_product_ids = [product.id for (product,) in sml_groups if product]
+            # product.is_storable because I have seen it in the wild
+            sml_product_ids = [
+                product.id
+                for (product,) in sml_groups
+                if product and product.is_storable
+            ]
             if "mrp.bom" in self.env:
                 # not a dependency per se
 
                 sml_product_tmpl_ids = [
-                    product.product_tmpl_id.id for (product,) in sml_groups if product
+                    product.product_tmpl_id.id
+                    for (product,) in sml_groups
+                    if product and product.is_storable
                 ]
                 # when a product is in a bom kit
                 # we do not count it in our exhausted feature
