@@ -44,7 +44,7 @@ class StockInventory(models.Model):
                 groupby=["product_id"],
             )
 
-            self.env["product.product"].union(
+            self.product_ids = self.env["product.product"].union(
                 *(product_id[0] for product_id in prod_groups if product_id[0])
             )
 
