@@ -55,19 +55,17 @@ class StockInventory(models.Model):
                 [
                     ("type", "=", "phantom"),
                     "|",
-                    ("product_id", "in", product_ids),
-                    ("product_tmpl_id", "in", product_ids.product_tmpl_id),
+                    ("product_id", "in", product_ids.ids),
+                    ("product_tmpl_id", "in", product_ids.product_tmpl_id.ids),
                 ]
             )
             product_ids_in_kit = (
                 bom_kit.product_id.product_tmpl_id | bom_kit.product_tmpl_id
             ).product_variant_ids.ids
 
-            self.product_ids = [
-                product_id
-                for product_id in product_ids
-                if product_id not in product_ids_in_kit
-            ]
+            self.product_ids = product_ids.filtered(
+                lambda x: x.id not in product_ids_in_kit
+            )
 
         # add exhausted products
         products_per_loc = {}
