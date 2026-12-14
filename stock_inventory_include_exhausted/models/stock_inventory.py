@@ -44,9 +44,30 @@ class StockInventory(models.Model):
                 groupby=["product_id"],
             )
 
-            self.product_ids = self.env["product.product"].union(
+            product_ids = self.env["product.product"].union(
                 *(product_id[0] for product_id in prod_groups if product_id[0])
             )
+            # we get a lot of products, we may need to filter it
+            # when a product is in a bom kit
+            # we do not count it in our exhausted feature
+            # if you need it, implement it properly
+            bom_kit = self.env["mrp.bom"].search(
+                [
+                    ("type", "=", "phantom"),
+                    "|",
+                    ("product_id", "in", product_ids),
+                    ("product_tmpl_id", "in", product_ids.product_tmpl_id),
+                ]
+            )
+            product_ids_in_kit = (
+                bom_kit.product_id.product_tmpl_id | bom_kit.product_tmpl_id
+            ).product_variant_ids.ids
+
+            self.product_ids = [
+                product_id
+                for product_id in product_ids
+                if product_id not in product_ids_in_kit
+            ]
 
         # add exhausted products
         products_per_loc = {}
