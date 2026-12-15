@@ -289,6 +289,17 @@ class InventoryAdjustmentsGroup(models.Model):
 
     def _get_quant_joined_names(self, quants, field):
         return ", ".join(quants.mapped(f"{field}.display_name"))
+ 
+    def _stock_location_code_pattern(self):
+        """Turn the typed code into a LIKE pattern matching it and its prefix.
+
+        The wildcards a user may have typed have to match literally, otherwise
+        a code such as ``A_1`` would silently also select ``A11``.
+        """
+        self.ensure_one()
+        code = (self.stock_location_code or "").strip()
+        escaped = code.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        return escaped + "%"
 
     def action_state_to_in_progress(self):
         self.ensure_one()
@@ -299,6 +310,8 @@ class InventoryAdjustmentsGroup(models.Model):
                 self.location_ids.ids,
             ),
             ("to_do", "=", True),
+            # ("product_id.stock_location_code", "=ilike", self._stock_location_code_pattern()),
+            ("product_id.stock_location_code", "=", False),
         ]
 
         if self.product_ids:
